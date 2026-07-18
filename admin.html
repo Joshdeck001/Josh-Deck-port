@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin — Josh Deck Portfolio</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#1B1B1E; --card:#232327; --card-2:#2A2A2F; --line:#333338;
+    --gold:#F0B429; --text:#F2F2F0; --text-dim:#A8A8AE;
+    --sans:'Poppins','Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:var(--bg); color:var(--text); font-family:var(--sans); line-height:1.6; padding:20px 16px 60px;}
+  .wrap{max-width:640px; margin:0 auto;}
+  h1{font-size:1.4rem; margin-bottom:6px;}
+  .sub{color:var(--text-dim); font-size:0.85rem; margin-bottom:24px;}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:22px; margin-bottom:18px;}
+  label{display:block; font-size:0.78rem; color:var(--text-dim); margin-bottom:6px; margin-top:14px;}
+  label:first-child{margin-top:0;}
+  input[type=text], input[type=email], input[type=password], input[type=number], textarea, select{
+    width:100%; background:var(--card-2); border:1px solid var(--line); color:var(--text);
+    padding:11px 13px; border-radius:10px; font-size:0.9rem; font-family:var(--sans);
+  }
+  textarea{min-height:80px; resize:vertical;}
+  input[type=file]{width:100%; color:var(--text-dim); font-size:0.85rem; margin-top:4px;}
+  button{
+    background:var(--gold); color:#1B1B1E; border:none; font-weight:700; font-size:0.88rem;
+    padding:12px 18px; border-radius:10px; cursor:pointer; margin-top:16px; font-family:var(--sans);
+  }
+  button.secondary{background:var(--card-2); color:var(--text); border:1px solid var(--line); font-weight:500;}
+  button.danger{background:#7a2e2e; color:#fff; font-weight:500; padding:8px 14px; font-size:0.78rem; margin-top:0;}
+  .status{font-size:0.82rem; margin-top:10px; min-height:18px;}
+  .status.ok{color:#5fbf6b;}
+  .status.err{color:#e05c5c;}
+
+  .tabs{display:flex; gap:8px; overflow-x:auto; margin-bottom:20px; padding-bottom:4px;}
+  .tab-btn{flex-shrink:0; background:var(--card-2); border:1px solid var(--line); color:var(--text-dim); padding:9px 16px; border-radius:20px; font-size:0.82rem; cursor:pointer; font-family:var(--sans);}
+  .tab-btn.active{background:var(--gold); color:#1B1B1E; border-color:var(--gold); font-weight:600;}
+  .panel{display:none;}
+  .panel.active{display:block;}
+
+  .item-row{display:flex; align-items:center; gap:12px; background:var(--card-2); border-radius:10px; padding:12px 14px; margin-bottom:8px;}
+  .item-thumb{width:44px; height:56px; object-fit:cover; border-radius:6px; flex-shrink:0; background:#141416;}
+  .item-info{flex:1; min-width:0;}
+  .item-info .t{font-size:0.85rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .item-info .d{font-size:0.72rem; color:var(--text-dim);}
+
+  #login-screen{max-width:360px; margin:80px auto 0;}
+  #app-screen{display:none;}
+  .top-row{display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;}
+  .logout-btn{background:var(--card-2); color:var(--text-dim); border:1px solid var(--line); padding:8px 14px; font-size:0.78rem; margin:0;}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <!-- LOGIN -->
+  <div id="login-screen">
+    <h1>Admin Login</h1>
+    <p class="sub">Josh Deck Portfolio</p>
+    <div class="card">
+      <label>Email</label>
+      <input type="email" id="login-email" placeholder="you@example.com">
+      <label>Password</label>
+      <input type="password" id="login-password" placeholder="••••••••">
+      <button onclick="doLogin()">Log In</button>
+      <div class="status" id="login-status"></div>
+    </div>
+  </div>
+
+  <!-- APP -->
+  <div id="app-screen">
+    <div class="top-row">
+      <div>
+        <h1>Portfolio Admin</h1>
+        <p class="sub" style="margin-bottom:14px;">Changes go live immediately</p>
+      </div>
+      <button class="logout-btn" onclick="doLogout()">Log Out</button>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-panel="p-profile">Profile</button>
+      <button class="tab-btn" data-panel="p-covers">Covers</button>
+      <button class="tab-btn" data-panel="p-testimonials">Testimonials</button>
+      <button class="tab-btn" data-panel="p-manuscripts">Manuscripts</button>
+      <button class="tab-btn" data-panel="p-resume">Resume</button>
+      <button class="tab-btn" data-panel="p-skills">Skills</button>
+    </div>
+
+    <!-- PROFILE PANEL -->
+    <div class="panel active" id="p-profile">
+      <div class="card">
+        <label>Profile Photo</label>
+        <img id="profile-photo-preview" src="" style="width:80px; height:80px; border-radius:14px; object-fit:cover; display:none; margin-bottom:8px;">
+        <input type="file" id="profile-photo-file" accept="image/*">
+        <label>Legal Name</label>
+        <input type="text" id="f-name">
+        <label>Business Name</label>
+        <input type="text" id="f-business-name">
+        <label>Tagline</label>
+        <input type="text" id="f-tagline">
+        <label>Bio Paragraph 1</label>
+        <textarea id="f-bio1"></textarea>
+        <label>Bio Paragraph 2</label>
+        <textarea id="f-bio2"></textarea>
+        <label>Email</label>
+        <input type="text" id="f-email">
+        <label>Phone</label>
+        <input type="text" id="f-phone">
+        <label>Location</label>
+        <input type="text" id="f-location">
+        <button onclick="saveProfile()">Save Profile</button>
+        <div class="status" id="profile-status"></div>
+      </div>
+    </div>
+
+    <!-- COVERS PANEL -->
+    <div class="panel" id="p-covers">
+      <div class="card">
+        <label>New Cover Image</label>
+        <input type="file" id="cover-file" accept="image/*">
+        <label>Category</label>
+        <select id="cover-category">
+          <option>Fiction — Romance &amp; Paranormal</option>
+          <option>Nonfiction Guides</option>
+          <option>Mentorship &amp; Strategy</option>
+        </select>
+        <button onclick="addCover()">Add Cover</button>
+        <div class="status" id="cover-status"></div>
+      </div>
+      <div class="card"><div id="covers-list">Loading…</div></div>
+    </div>
+
+    <!-- TESTIMONIALS PANEL -->
+    <div class="panel" id="p-testimonials">
+      <div class="card">
+        <label>New Testimonial Screenshot</label>
+        <input type="file" id="testi-file" accept="image/*">
+        <button onclick="addTestimonial()">Add Testimonial</button>
+        <div class="status" id="testi-status"></div>
+      </div>
+      <div class="card"><div id="testi-list">Loading…</div></div>
+    </div>
+
+    <!-- MANUSCRIPTS PANEL -->
+    <div class="panel" id="p-manuscripts">
+      <div class="card">
+        <label>Title</label>
+        <input type="text" id="ms-title" placeholder="e.g. Bound to the Alpha's Throne">
+        <label>PDF File</label>
+        <input type="file" id="ms-file" accept="application/pdf">
+        <button onclick="addManuscript()">Add Manuscript</button>
+        <div class="status" id="ms-status"></div>
+      </div>
+      <div class="card"><div id="ms-list">Loading…</div></div>
+    </div>
+
+    <!-- RESUME PANEL -->
+    <div class="panel" id="p-resume">
+      <div class="card">
+        <label>Years / Period</label>
+        <input type="text" id="resume-years" placeholder="e.g. 2023–Present">
+        <label>Title</label>
+        <input type="text" id="resume-title" placeholder="e.g. Independent KDP Publisher">
+        <label>Description</label>
+        <textarea id="resume-desc"></textarea>
+        <button onclick="addResumeItem()">Add Entry</button>
+        <div class="status" id="resume-status"></div>
+      </div>
+      <div class="card"><div id="resume-list">Loading…</div></div>
+    </div>
+
+    <!-- SKILLS PANEL -->
+    <div class="panel" id="p-skills">
+      <div class="card">
+        <label>Skill Name</label>
+        <input type="text" id="skill-name" placeholder="e.g. Market Research & Validation">
+        <label>Percent (0–100)</label>
+        <input type="number" id="skill-percent" min="0" max="100" value="90">
+        <button onclick="addSkill()">Add Skill</button>
+        <div class="status" id="skill-status"></div>
+      </div>
+      <div class="card"><div id="skills-list">Loading…</div></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const SUPABASE_URL = 'https://gvrabbbmuqffwuzowxxo.supabase.co';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd2cmFiYmJtdXFmZnd1em93eHhvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQzOTI5MDIsImV4cCI6MjA5OTk2ODkwMn0.rsKxRxKTqLKqq6xljYiaBcavZocN1UoitLoSyl-adqY';
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  // ---------- AUTH ----------
+  async function checkSession(){
+    const { data } = await sb.auth.getSession();
+    if(data.session){
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('app-screen').style.display = 'block';
+      loadAll();
+    } else {
+      document.getElementById('login-screen').style.display = 'block';
+      document.getElementById('app-screen').style.display = 'none';
+    }
+  }
+
+  async function doLogin(){
+    const email = document.getElementById('login-email').value.trim();
+    const password = document.getElementById('login-password').value;
+    const statusEl = document.getElementById('login-status');
+    statusEl.textContent = 'Logging in…'; statusEl.className='status';
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if(error){ statusEl.textContent = error.message; statusEl.className='status err'; return; }
+    checkSession();
+  }
+
+  async function doLogout(){
+    await sb.auth.signOut();
+    checkSession();
+  }
+
+  // ---------- HELPERS ----------
+  async function uploadFile(file, folder){
+    const ext = file.name.split('.').pop();
+    const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.${ext}`;
+    const { error } = await sb.storage.from('portfolio').upload(path, file);
+    if(error) throw error;
+    const { data } = sb.storage.from('portfolio').getPublicUrl(path);
+    return data.publicUrl;
+  }
+
+  function setStatus(id, msg, ok){
+    const el = document.getElementById(id);
+    el.textContent = msg;
+    el.className = 'status ' + (ok ? 'ok' : 'err');
+  }
+
+  // ---------- PROFILE ----------
+  async function loadProfile(){
+    const { data, error } = await sb.from('profile').select('*').eq('id',1).single();
+    if(error || !data) return;
+    document.getElementById('f-name').value = data.name || '';
+    document.getElementById('f-business-name').value = data.business_name || '';
+    document.getElementById('f-tagline').value = data.tagline || '';
+    document.getElementById('f-bio1').value = data.bio1 || '';
+    document.getElementById('f-bio2').value = data.bio2 || '';
+    document.getElementById('f-email').value = data.email || '';
+    document.getElementById('f-phone').value = data.phone || '';
+    document.getElementById('f-location').value = data.location || '';
+    if(data.photo_url){
+      const img = document.getElementById('profile-photo-preview');
+      img.src = data.photo_url; img.style.display='block';
+    }
+  }
+
+  async function saveProfile(){
+    setStatus('profile-status', 'Saving…', true);
+    try{
+      let photo_url = document.getElementById('profile-photo-preview').src || '';
+      const file = document.getElementById('profile-photo-file').files[0];
+      if(file){ photo_url = await uploadFile(file, 'profile'); }
+
+      const payload = {
+        id: 1,
+        name: document.getElementById('f-name').value,
+        business_name: document.getElementById('f-business-name').value,
+        tagline: document.getElementById('f-tagline').value,
+        bio1: document.getElementById('f-bio1').value,
+        bio2: document.getElementById('f-bio2').value,
+        email: document.getElementById('f-email').value,
+        phone: document.getElementById('f-phone').value,
+        location: document.getElementById('f-location').value,
+        photo_url,
+        updated_at: new Date().toISOString()
+      };
+      const { error } = await sb.from('profile').upsert(payload);
+      if(error) throw error;
+      setStatus('profile-status', 'Saved ✓', true);
+      loadProfile();
+    }catch(e){ setStatus('profile-status', e.message, false); }
+  }
+
+  // ---------- COVERS ----------
+  async function addCover(){
+    setStatus('cover-status', 'Uploading…', true);
+    try{
+      const file = document.getElementById('cover-file').files[0];
+      if(!file) throw new Error('Choose an image first');
+      const image_url = await uploadFile(file, 'covers');
+      const category = document.getElementById('cover-category').value;
+      const { error } = await sb.from('covers').insert({ image_url, category });
+      if(error) throw error;
+      setStatus('cover-status', 'Added ✓', true);
+      document.getElementById('cover-file').value = '';
+      loadCovers();
+    }catch(e){ setStatus('cover-status', e.message, false); }
+  }
+
+  async function loadCovers(){
+    const { data, error } = await sb.from('covers').select('*').order('created_at', {ascending:false});
+    const el = document.getElementById('covers-list');
+    if(error){ el.textContent = error.message; return; }
+    if(!data.length){ el.textContent = 'No covers added yet.'; return; }
+    el.innerHTML = data.map(c => `
+      <div class="item-row">
+        <img class="item-thumb" src="${c.image_url}">
+        <div class="item-info"><div class="t">${c.category}</div></div>
+        <button class="danger" onclick="deleteRow('covers','${c.id}', loadCovers)">Delete</button>
+      </div>`).join('');
+  }
+
+  // ---------- TESTIMONIALS ----------
+  async function addTestimonial(){
+    setStatus('testi-status', 'Uploading…', true);
+    try{
+      const file = document.getElementById('testi-file').files[0];
+      if(!file) throw new Error('Choose an image first');
+      const image_url = await uploadFile(file, 'testimonials');
+      const { error } = await sb.from('testimonials').insert({ image_url });
+      if(error) throw error;
+      setStatus('testi-status', 'Added ✓', true);
+      document.getElementById('testi-file').value = '';
+      loadTestimonials();
+    }catch(e){ setStatus('testi-status', e.message, false); }
+  }
+
+  async function loadTestimonials(){
+    const { data, error } = await sb.from('testimonials').select('*').order('created_at', {ascending:false});
+    const el = document.getElementById('testi-list');
+    if(error){ el.textContent = error.message; return; }
+    if(!data.length){ el.textContent = 'No testimonials added yet.'; return; }
+    el.innerHTML = data.map(t => `
+      <div class="item-row">
+        <img class="item-thumb" src="${t.image_url}">
+        <div class="item-info"><div class="t">Testimonial</div></div>
+        <button class="danger" onclick="deleteRow('testimonials','${t.id}', loadTestimonials)">Delete</button>
+      </div>`).join('');
+  }
+
+  // ---------- MANUSCRIPTS ----------
+  async function addManuscript(){
+    setStatus('ms-status', 'Uploading…', true);
+    try{
+      const title = document.getElementById('ms-title').value.trim();
+      const file = document.getElementById('ms-file').files[0];
+      if(!title) throw new Error('Enter a title');
+      if(!file) throw new Error('Choose a PDF first');
+      const file_url = await uploadFile(file, 'manuscripts');
+      const { error } = await sb.from('manuscripts').insert({ title, file_url });
+      if(error) throw error;
+      setStatus('ms-status', 'Added ✓', true);
+      document.getElementById('ms-title').value = '';
+      document.getElementById('ms-file').value = '';
+      loadManuscripts();
+    }catch(e){ setStatus('ms-status', e.message, false); }
+  }
+
+  async function loadManuscripts(){
+    const { data, error } = await sb.from('manuscripts').select('*').order('created_at', {ascending:false});
+    const el = document.getElementById('ms-list');
+    if(error){ el.textContent = error.message; return; }
+    if(!data.length){ el.textContent = 'No manuscripts added yet.'; return; }
+    el.innerHTML = data.map(m => `
+      <div class="item-row">
+        <div class="item-info"><div class="t">${m.title}</div><div class="d"><a href="${m.file_url}" style="color:#F0B429;" target="_blank">View PDF</a></div></div>
+        <button class="danger" onclick="deleteRow('manuscripts','${m.id}', loadManuscripts)">Delete</button>
+      </div>`).join('');
+  }
+
+  // ---------- RESUME ----------
+  async function addResumeItem(){
+    setStatus('resume-status', 'Saving…', true);
+    try{
+      const years = document.getElementById('resume-years').value.trim() || 'Ongoing';
+      const title = document.getElementById('resume-title').value.trim();
+      const description = document.getElementById('resume-desc').value.trim();
+      if(!title) throw new Error('Enter a title');
+      const { error } = await sb.from('resume_items').insert({ years, title, description });
+      if(error) throw error;
+      setStatus('resume-status', 'Added ✓', true);
+      document.getElementById('resume-years').value = '';
+      document.getElementById('resume-title').value = '';
+      document.getElementById('resume-desc').value = '';
+      loadResume();
+    }catch(e){ setStatus('resume-status', e.message, false); }
+  }
+
+  async function loadResume(){
+    const { data, error } = await sb.from('resume_items').select('*').order('sort_order', {ascending:true});
+    const el = document.getElementById('resume-list');
+    if(error){ el.textContent = error.message; return; }
+    if(!data.length){ el.textContent = 'No entries added yet.'; return; }
+    el.innerHTML = data.map(r => `
+      <div class="item-row">
+        <div class="item-info"><div class="t">${r.title}</div><div class="d">${r.years} — ${r.description||''}</div></div>
+        <button class="danger" onclick="deleteRow('resume_items','${r.id}', loadResume)">Delete</button>
+      </div>`).join('');
+  }
+
+  // ---------- SKILLS ----------
+  async function addSkill(){
+    setStatus('skill-status', 'Saving…', true);
+    try{
+      const name = document.getElementById('skill-name').value.trim();
+      const percent = parseInt(document.getElementById('skill-percent').value) || 0;
+      if(!name) throw new Error('Enter a skill name');
+      const { error } = await sb.from('skills').insert({ name, percent });
+      if(error) throw error;
+      setStatus('skill-status', 'Added ✓', true);
+      document.getElementById('skill-name').value = '';
+      loadSkills();
+    }catch(e){ setStatus('skill-status', e.message, false); }
+  }
+
+  async function loadSkills(){
+    const { data, error } = await sb.from('skills').select('*').order('sort_order', {ascending:true});
+    const el = document.getElementById('skills-list');
+    if(error){ el.textContent = error.message; return; }
+    if(!data.length){ el.textContent = 'No skills added yet.'; return; }
+    el.innerHTML = data.map(s => `
+      <div class="item-row">
+        <div class="item-info"><div class="t">${s.name}</div><div class="d">${s.percent}%</div></div>
+        <button class="danger" onclick="deleteRow('skills','${s.id}', loadSkills)">Delete</button>
+      </div>`).join('');
+  }
+
+  // ---------- SHARED DELETE ----------
+  async function deleteRow(table, id, reload){
+    if(!confirm('Delete this item?')) return;
+    const { error } = await sb.from(table).delete().eq('id', id);
+    if(error){ alert(error.message); return; }
+    reload();
+  }
+
+  function loadAll(){
+    loadProfile(); loadCovers(); loadTestimonials(); loadManuscripts(); loadResume(); loadSkills();
+  }
+
+  // ---------- TABS ----------
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.panel).classList.add('active');
+    });
+  });
+
+  checkSession();
+</script>
+
+</body>
+</html>
